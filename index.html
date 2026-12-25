@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CipherShare | Secure P2P</title>
+    <!-- Favicon fix for console -->
+    <link rel="icon" href="data:,">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.2/peerjs.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #020617; color: #f8fafc; }
+        .glass { background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); }
+        .animate-pulse-slow { animation: pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4 selection:bg-sky-500/30">
+
+    <div class="max-w-md w-full glass rounded-[2.5rem] p-8 shadow-2xl relative overflow-hidden">
+        <!-- Branding -->
+        <div class="text-center mb-10">
+            <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-sky-500/10 border border-sky-500/20 mb-4">
+                <svg class="w-3 h-3 text-sky-400" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M2.166 4.999A11.954 11.954 0 0010 1.944 11.954 11.954 0 0017.834 5c.11.65.166 1.32.166 2.001 0 5.225-3.34 9.67-8 11.317C5.333 16.676 2 12.23 2 7c0-.682.057-1.35.166-2.001zm11.541 3.708a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path></svg>
+                <span class="text-[10px] font-bold text-sky-400 uppercase tracking-widest">E2E Encrypted</span>
+            </div>
+            <h1 class="text-4xl font-black bg-gradient-to-br from-white to-slate-500 bg-clip-text text-transparent">CipherShare</h1>
+        </div>
+
+        <!-- Home View -->
+        <div id="view-home" class="space-y-4">
+            <button onclick="showView('send')" class="w-full flex items-center justify-between p-6 rounded-3xl bg-slate-800/40 border border-slate-700/50 hover:border-sky-500/50 hover:bg-slate-800/80 transition-all group text-left">
+                <div class="flex items-center gap-4">
+                    <div class="p-3 rounded-2xl bg-sky-500/10 text-sky-400 group-hover:scale-110 transition-transform">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                    </div>
+                    <div>
+                        <p class="font-bold text-slate-100 text-lg">Send</p>
+                        <p class="text-xs text-slate-500">Share encrypted file</p>
+                    </div>
+                </div>
+                <svg class="w-5 h-5 text-slate-700 group-hover:text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+            </button>
+            <button onclick="showView('receive')" class="w-full flex items-center justify-between p-6 rounded-3xl bg-slate-800/40 border border-slate-700/50 hover:border-indigo-500/50 hover:bg-slate-800/80 transition-all group text-left">
+                <div class="flex items-center gap-4">
+                    <div class="p-3 rounded-2xl bg-indigo-500/10 text-indigo-400 group-hover:scale-110 transition-transform">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                    </div>
+                    <div>
+                        <p class="font-bold text-slate-100 text-lg">Receive</p>
+                        <p class="text-xs text-slate-500">Enter peer code</p>
+                    </div>
+                </div>
+                <svg class="w-5 h-5 text-slate-700 group-hover:text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+            </button>
+        </div>
+
+        <!-- Send View -->
+        <div id="view-send" class="hidden space-y-6">
+            <div id="drop-zone" class="border-2 border-dashed border-slate-800 rounded-[2rem] p-12 text-center hover:border-sky-500/30 transition-colors cursor-pointer group">
+                <input type="file" id="fileInput" class="hidden">
+                <div class="w-16 h-16 bg-slate-800 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:rotate-12 transition-transform">
+                    <svg class="w-8 h-8 text-slate-500 group-hover:text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                </div>
+                <p class="text-slate-300 font-medium">Select a file</p>
+                <p class="text-[10px] text-slate-500 mt-2 uppercase tracking-widest">Relay Bypass Enabled</p>
+            </div>
+            
+            <div id="id-display-container" class="hidden">
+                <div class="bg-slate-950/50 p-8 rounded-[2rem] border border-slate-800 text-center">
+                    <p class="text-[10px] text-slate-500 uppercase tracking-widest mb-4">Peer Access Code</p>
+                    <div class="flex items-center justify-center gap-4">
+                        <span id="my-id" class="text-5xl font-mono font-black text-sky-400 tracking-tighter tabular-nums">......</span>
+                        <button onclick="copyMyId()" class="p-3 bg-slate-900 rounded-xl text-slate-500 hover:text-white transition-colors">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <button onclick="reset()" class="w-full text-slate-600 hover:text-slate-400 text-[10px] font-bold uppercase tracking-widest">Cancel</button>
+        </div>
+
+        <!-- Receive View -->
+        <div id="view-receive" class="hidden space-y-6">
+            <div class="space-y-4">
+                <input type="text" id="target-id" placeholder="000000" class="w-full bg-slate-950 border border-slate-800 rounded-3xl p-6 text-center text-4xl font-mono font-bold text-indigo-400 focus:outline-none focus:border-indigo-500/50 transition-all uppercase placeholder:text-slate-900" maxlength="6">
+                <button onclick="startReceiving()" id="btn-receive" class="w-full py-5 bg-indigo-600 hover:bg-indigo-500 rounded-3xl font-black text-white shadow-xl shadow-indigo-600/20 transition-all">Connect to Peer</button>
+            </div>
+            <button onclick="reset()" class="w-full text-slate-600 hover:text-slate-400 text-[10px] font-bold uppercase tracking-widest">Go Back</button>
+        </div>
+
+        <!-- Status & Progress -->
+        <div id="status-container" class="mt-8 hidden animate-in fade-in duration-500">
+            <div class="flex items-center gap-3 text-sm text-sky-400 justify-center mb-6">
+                <div class="w-1.5 h-1.5 bg-sky-400 rounded-full animate-pulse"></div>
+                <span id="status-text">Ready</span>
+            </div>
+            
+            <div id="progress-container" class="hidden">
+                <div class="flex justify-between items-end mb-3 px-1">
+                    <div class="flex flex-col">
+                        <span class="text-[10px] text-slate-500 uppercase tracking-widest mb-1">Payload</span>
+                        <span id="file-name" class="text-xs font-bold truncate max-w-[180px] text-slate-300">...</span>
+                    </div>
+                    <span id="progress-percent" class="text-2xl font-mono font-bold text-sky-500">0%</span>
+                </div>
+                <div class="w-full h-2 bg-slate-950 rounded-full overflow-hidden">
+                    <div id="progress-bar" class="h-full bg-gradient-to-r from-sky-500 to-indigo-500 transition-all duration-300 w-0"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Error Overlay -->
+        <div id="error-overlay" class="hidden absolute inset-0 bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-8 z-50 text-center">
+            <div>
+                <svg class="w-16 h-16 text-red-500 mx-auto mb-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                <h3 class="text-lg font-bold text-white mb-2">Transfer Halted</h3>
+                <p id="error-text" class="text-sm text-red-400/80 mb-8 max-w-[240px] mx-auto">Network Blocked.</p>
+                <button onclick="reset()" class="px-8 py-3 bg-slate-800 hover:bg-slate-700 rounded-xl text-xs font-bold uppercase tracking-widest">Dismiss</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let peer = null;
+        let conn = null;
+        // Debug hook (read-only): exposes live Peer/DataConnection for diagnostics.
+        window.__fs = { get peer() { return peer; }, get conn() { return conn; } };
+        let selectedFile = null;
+        let myId = null;
+        let sending = false;
+        // PeerJS (JSON) silently DROPS messages over ~16,300 bytes (its internal
+        // max message size). A 16 KiB chunk base64-encodes to 21,848 chars, so
+        // every full-size chunk was lost -> receiver got a truncated ciphertext
+        // -> AES-GCM auth failure ('Decryption Failed') on files > ~16 KiB.
+        // Keep base64 payload well under the limit: 8192 bytes -> 10,924 chars.
+        const CHUNK_SIZE = 8192;
+
+        // Enhanced ICE Config with TURN relay support
+        const iceConfig = {
+            config: {
+                iceServers: [
+                    // Verified 2026-12-25 (raw RTCPeerConnection, 3 reps x 10s):
+                    // twilio + sipgate reach iceGatheringState=complete with
+                    // srflx candidates. Google STUN servers
+                    // (stun*.l.google.com:19302) deliver a srflx candidate but
+                    // gathering NEVER completes in this environment, so
+                    // PeerJS never sends the offer and the DataChannel never
+                    // opens -> transfer halts. Keep only completing servers.
+                    { urls: 'stun:global.stun.twilio.com:3478' },
+                    { urls: 'stun:stun.sipgate.net:10000' },
+                    // Local TURN relay (verified 2026-12-26): Chrome in
+                    // this sandbox enumerates ZERO host candidates, so the
+                    // only candidates are srflx via the shared NAT and
+                    // srflx-to-srflx pairs never succeed (ICE stuck
+                    // 'checking', DataChannel never opens). The local
+                    // turnserver on 127.0.0.1:3479 allocates relay
+                    // candidates that connect loopback-to-loopback.
+                    // For public deployments replace with a real TURN
+                    // server / TURN REST credentials.
+                    { urls: 'turn:127.0.0.1:3479', username: 'e2euser', credential: 'e2esecret' }
+                ],
+                iceTransportPolicy: 'all',
+                iceCandidatePoolSize: 10
+            },
+            debug: 1
+        };
+
+        // Navigation
+        function showView(v) {
+            document.getElementById('view-home').classList.add('hidden');
+            document.getElementById('view-send').classList.add('hidden');
+            document.getElementById('view-receive').classList.add('hidden');
+            document.getElementById('view-' + v).classList.remove('hidden');
+        }
+
+        function reset() { location.reload(); }
+
+        function updateStatus(txt, showProgress = false) {
+            document.getElementById('status-container').classList.remove('hidden');
+            document.getElementById('status-text').innerText = txt;
+            if (showProgress) document.getElementById('progress-container').classList.remove('hidden');
+        }
+
+        function showError(txt) {
+            document.getElementById('error-overlay').classList.remove('hidden');
+            document.getElementById('error-text').innerText = txt;
+        }
+
+        async function deriveKey(id) {
+            const encoder = new TextEncoder();
+            const baseKey = await crypto.subtle.importKey("raw", encoder.encode(id), "PBKDF2", false, ["deriveKey"]);
+            return crypto.subtle.deriveKey(
+                { name: "PBKDF2", salt: encoder.encode("CIPHER-SALT-V5"), iterations: 100000, hash: "SHA-256" },
+                baseKey, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]
+            );
+        }
+
+        // Base64 helpers: PeerJS default JSON serialization cannot carry
+        // Uint8Array/ArrayBuffer, so encode binary payloads as base64 strings.
+        function b64encode(bytes) {
+            let bin = '';
+            for (let i = 0; i < bytes.length; i += 0x8000) {
+                bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+            }
+            return btoa(bin);
+        }
+        function b64decode(b64) {
+            const bin = atob(b64);
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            return bytes;
+        }
+
+        // Send Logic
+        document.getElementById('drop-zone').onclick = () => document.getElementById('fileInput').click();
+        document.getElementById('fileInput').onchange = (e) => {
+            selectedFile = e.target.files[0];
+            if (!selectedFile) return;
+            // Sequential multi-file: if a connection is already open, re-send
+            // on the SAME connection (same id) instead of creating a new Peer.
+            // Receiver resets state on 'meta', so this is safe.
+            if (conn && conn.open && myId) {
+                document.getElementById('drop-zone').classList.add('hidden');
+                sendSelectedFile();
+            } else {
+                document.getElementById('drop-zone').classList.add('hidden');
+                document.getElementById('id-display-container').classList.remove('hidden');
+                initSender();
+            }
+            e.target.value = '';
+        };
+
+        function initSender() {
+            const id = Math.random().toString(36).substring(2, 8).toUpperCase();
+            peer = new Peer(id, iceConfig);
+
+            peer.on('open', (id) => {
+                myId = id;
+                document.getElementById('my-id').innerText = id;
+                updateStatus('Waiting for receiver...');
+            });
+
+            peer.on('connection', (c) => {
+                conn = c;
+                updateStatus('Receiver found. Securing...');
+                conn.on('close', () => updateStatus('Connection closed by receiver.'));
+                conn.on('error', (e) => updateStatus('Connection error: ' + (e && e.message ? e.message : e)));
+                
+                conn.on('open', () => {
+                    sendSelectedFile();
+                });
+            });
+
+            peer.on('error', (err) => {
+                if (err.type === 'unavailable-id') initSender();
+                else showError('Network Blocked: ' + err.type);
+            });
+        }
+
+        // Encrypt + stream selectedFile over the open connection. Reusable for
+        // sequential transfers: receiver resets state on 'meta'.
+        async function sendSelectedFile() {
+            if (sending || !conn || !conn.open || !selectedFile || !myId) return;
+            sending = true;
+            try {
+                updateStatus('Encrypting & Sending...', true);
+                document.getElementById('file-name').innerText = selectedFile.name;
+                {
+                    const key = await deriveKey(myId);
+                        const buffer = await selectedFile.arrayBuffer();
+                        const iv = crypto.getRandomValues(new Uint8Array(12));
+                        const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, buffer);
+                        
+                        conn.send({ type: 'meta', name: selectedFile.name, size: encrypted.byteLength, iv: b64encode(iv) }); // iv is already a Uint8Array (b64encode handles it)
+
+                        let offset = 0;
+                        const total = encrypted.byteLength;
+
+                        const sendChunk = () => {
+                            if (!conn.open) { showError('Connection closed during transfer.'); return; }
+                            // Backpressure: PeerJS queues sends in the underlying
+                            // RTCDataChannel; flooding it (previous 1ms timer)
+                            // makes Chrome drop/stall the channel on larger
+                            // files ('transfer halted'). Only send while the
+                            // channel buffer is below the high-water mark.
+                            const dc = conn.dataChannel;
+                            const buffered = dc ? dc.bufferedAmount : 0;
+                            if (offset < total && buffered > 65536) {
+                                setTimeout(sendChunk, 25);
+                                return;
+                            }
+                            if (offset < total) {
+                                const chunk = encrypted.slice(offset, offset + CHUNK_SIZE);
+                                const encoded = b64encode(new Uint8Array(chunk));
+                                if (encoded.length > 12000) { showError('Internal chunk too large: ' + encoded.length); return; }
+                                conn.send({ type: 'data', blob: encoded });
+                                offset += CHUNK_SIZE;
+                                const pc = Math.min(100, Math.floor((offset / total) * 100));
+                                document.getElementById('progress-bar').style.width = pc + '%';
+                                document.getElementById('progress-percent').innerText = pc + '%';
+                                setTimeout(sendChunk, 0);
+                            } else {
+                                conn.send({ type: 'done' });
+                                updateStatus('Transfer Complete!');
+                                // Allow picking another file on the same connection.
+                                document.getElementById('drop-zone').classList.remove('hidden');
+                            }
+                        };
+                    sendChunk();
+                }
+            } catch (err) {
+                showError('Encryption Failed.');
+            } finally {
+                sending = false;
+            }
+        }
+
+        // Receive Logic
+        function startReceiving() {
+            const tid = document.getElementById('target-id').value.toUpperCase();
+            if (tid.length < 6) return;
+
+            document.getElementById('btn-receive').disabled = true;
+            updateStatus('Attempting handshake...');
+            
+            peer = new Peer(iceConfig);
+            peer.on('open', () => {
+                // JSON serialization (default): messages carry base64 strings,
+                // which survive JSON transport unlike raw ArrayBuffers.
+                conn = peer.connect(tid, {
+                    serialization: 'json',
+                    reliable: true
+                });
+                
+                let meta = null;
+                let chunks = [];
+                let receivedSize = 0;
+
+                conn.on('data', async (data) => {
+                    if (data.type === 'meta') {
+                        // Reset per-transfer state: without this, a second file on
+                        // the same connection decrypts a buffer polluted with the
+                        // previous file's chunks (receivedSize/chunks never cleared),
+                        // which fails AES-GCM authentication -> 'Decryption Failed'.
+                        meta = data;
+                        chunks = [];
+                        receivedSize = 0;
+                        document.getElementById('progress-bar').style.width = '0%';
+                        document.getElementById('progress-percent').innerText = '0%';
+                        updateStatus('Receiving encrypted stream...', true);
+                        document.getElementById('file-name').innerText = meta.name;
+                    } else if (data.type === 'data') {
+                        if (!meta) return; // stray chunk before meta: ignore
+                        const decoded = b64decode(data.blob);
+                        chunks.push(decoded);
+                        receivedSize += decoded.byteLength;
+                        const pc = Math.min(100, Math.floor((receivedSize / meta.size) * 100));
+                        document.getElementById('progress-bar').style.width = pc + '%';
+                        document.getElementById('progress-percent').innerText = pc + '%';
+                    } else if (data.type === 'done') {
+                        updateStatus('Decrypting...');
+                        try {
+                            const key = await deriveKey(tid);
+                            const fullBuffer = new Uint8Array(receivedSize);
+                            let pos = 0;
+                            for (let c of chunks) {
+                                fullBuffer.set(c, pos);
+                                pos += c.byteLength;
+                            }
+                            if (receivedSize !== meta.size) throw new Error('Size mismatch: got ' + receivedSize + ' expected ' + meta.size);
+                            const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64decode(meta.iv) }, key, fullBuffer.buffer);
+                            const fileName = meta.name;
+                            chunks = []; receivedSize = 0; meta = null; // clear so next file starts clean
+                            const blob = new Blob([decrypted]);
+                            const a = document.createElement('a');
+                            a.href = URL.createObjectURL(blob);
+                            a.download = fileName;
+                            a.click();
+                            updateStatus('File Received!');
+                        } catch (e) {
+                            showError('Decryption Failed.');
+                        }
+                    }
+                });
+            });
+
+            peer.on('error', () => showError('Connection Failed. Check Peer ID.'));
+        }
+
+        function copyMyId() {
+            const id = document.getElementById('my-id').innerText;
+            const t = document.createElement('textarea');
+            t.value = id; document.body.appendChild(t); t.select();
+            document.execCommand('copy'); document.body.removeChild(t);
+            document.getElementById('my-id').innerText = 'COPIED';
+            setTimeout(() => document.getElementById('my-id').innerText = id, 1000);
+        }
+    </script>
+</body>
+</html>
